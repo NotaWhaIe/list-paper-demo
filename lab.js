@@ -1,5 +1,5 @@
 const currentUrl='https://script.google.com/macros/s/AKfycbzFRS7v28J-RuiZqHpCxhCK_sIHoIFXiZVtUWqHWNF1g8_-JXZ-oFxnrb7Chtvftu_8LA/exec'
-import {report} from './report.js?v=11'
+import {report} from './report.js?v=12'
 const root=document.querySelector('#root'), err=document.querySelector('#error')
 const names=['Большие отступы','Синий заголовок и номера','Группировка рамками','Полужирные глаголы','Чередование регистра','Поясняющий рисунок','Поля для галочек','Шкала прогресса','OpenDyslexic','EasyType Focus']
 const num=n=>String(n).padStart(2,'0')

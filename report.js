@@ -12,7 +12,21 @@ export async function report(root,head,api,tasks,fail,names){
    if(r.finished)counts.get(r.participant).add(r.pos)
  }
  for(const [id,set] of counts)if(set.size===tasks.length)full.add(id)
- const accuracy=a=>100*a.reduce((s,r)=>s+r.score,0)/(3*a.length)
+ const correct=a=>a.reduce((s,r)=>s+r.score,0)
+ const accuracy=a=>100*correct(a)/(3*a.length)
+ const plural=new Intl.PluralRules('ru')
+ function caption(group,field,result){
+   if(!group.length)return 'Нет данных'
+   const people=new Set(group.map(r=>r.participant)).size
+   const form=plural.select(people)
+   const participation=(form==='one'?'Участвовал':'Участвовали')+' '+people+' '+(form==='few'?'человека':'человек')
+   if(field==='score'){
+     const count=correct(group)
+     const noun={one:'правильный ответ',few:'правильных ответа',many:'правильных ответов'}[plural.select(count)]
+     result=`${count} ${noun} из ${3*group.length} (${result})`
+   }
+   return `${result}<span>${participation}</span>`
+ }
  const mean=k=>a=>a.reduce((s,r)=>s+r[k],0)/a.length/1000
  const percent=fn=>a=>100*a.filter(fn).length/a.length
  const metrics=[
@@ -63,7 +77,7 @@ export async function report(root,head,api,tasks,fail,names){
        const value=i+start
        const group=sample.filter(r=>r[key]===value)
        const n=group.length,v=n?calc(group):0
-       return `<button class="band" data-key="${key}" value="${value}" ${n?'':'disabled'}><span>${i+1}. ${name}</span><b>${n?format(v)+unit:'—'} · n=${n}</b><progress value="${v}" max="${max}"></progress></button>`
+       return `<button class="band" data-key="${key}" value="${value}" ${n?'':'disabled'}><span>${i+1}. ${name}</span><b>${caption(group,field,format(v)+unit)}</b><progress value="${v}" max="${max}"></progress></button>`
      }).join('')+'</section>'
    }
    $('.charts').innerHTML=sample.length?chart('По макетам','layout',names,1)+chart('По заданиям','task',titles,0):'<p>Нет выполненных заданий с этим показателем.</p>'
