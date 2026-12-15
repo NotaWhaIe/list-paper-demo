@@ -170,3 +170,35 @@ aside #layout{display:block}
 .question h2{font-size:21px}
 .choices button{padding:12px}
 }
+
+.reference{display:none}
+@media(min-width:1100px) and (min-height:720px){
+ .pair{display:grid;grid-template-columns:1.28fr 1fr;gap:20px;align-items:start;margin:4vh auto}
+ .reference{display:block}
+ .pair .sheet{margin:0;padding:26px}
+ .pair .link{display:none}
+}
+header nav{gap:4px;background:white;border:1px solid var(--line);border-radius:14px;padding:4px}
+header nav a{padding:9px 16px;border-radius:10px;color:var(--green)}
+header nav a:hover{background:#e2f1e7}
+header nav [aria-current]{background:var(--green);color:white}
+@media(max-width:540px){header nav a{padding:6px 8px}header{gap:4px}header small{position:absolute;top:0;font-size:8px}header .brand{font-size:21px;gap:4px}}
+@media(max-width:350px){.run .l9{line-height:1.32}}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.filters select{flex:1 1 190px;min-width:0}
+.filters button{margin-left:auto}
+.charts{margin:18px 0}
+.charts h3{margin:0 0 12px}
+.band{display:grid;grid-template-columns:1fr auto;width:100%;gap:5px 12px;color:inherit;background:white;font-size:14px;padding:8px;text-align:left}
+.band span{margin:0;font-weight:400}
+.band b{color:var(--green)}
+.band progress{grid-column:1/-1;width:100%;height:13px}
+.band:hover,.band:focus-visible{background:#e2f1e7}
+.stats .panel{margin:0;color:#365750}
+.stats strong{color:var(--green)}
+#answers{scroll-margin:20px}
+summary{cursor:pointer;color:var(--green);text-decoration:underline}
+td details[open]{white-space:normal;width:min(320px,74vw)}
+.toolbar a{font-weight:600}
+#csv{background:#e2f1e7;padding:12px 16px;border-radius:12px;text-decoration:none}
+@media(max-width:540px){.stats{font-size:14px}.stats strong{font-size:23px}.toolbar{justify-content:start}}
