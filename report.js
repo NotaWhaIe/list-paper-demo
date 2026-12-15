@@ -1,16 +1,6 @@
 export async function report(root,head,api,tasks,fail,names){
- let rows
- try{ rows=await api('admin/series') }
- catch(e){
- if(e.status!==401)throw e
- root.innerHTML=head+'<section class="sheet finish"><small>Кабинет организатора</small><h1>Результаты</h1><p>Сводка, графики и ответы доступны по паролю.</p><form><input type="password" autocomplete="current-password" aria-label="Пароль" placeholder="Пароль" required><button>Войти</button></form><p role="status">'+(e.message?'Неверный пароль':'')+'</p></section>'
- root.querySelector('form').onsubmit=async ev=>{
- ev.preventDefault()
- try{await api('admin/login',{password:root.querySelector('input').value});await report(root,head,api,tasks,fail,names)}
- catch(e){root.querySelector('[role=status]').textContent=e.message}
- }
- return
- }
+ root.innerHTML=head+'<section class="sheet finish" role="status"><h1>Результаты</h1>Загружаем данные…</section>'
+ const rows=await api()
  const $=s=>root.querySelector(s)
  const params=new URLSearchParams(location.search)
  if(params.has('archive'))params.delete('archive')
@@ -38,7 +28,7 @@ export async function report(root,head,api,tasks,fail,names){
  const options=(items,start=0)=>items.map((s,i)=>`<option value="${i+start}">${s}</option>`).join('')
  const titles=tasks.map(t=>t.title)
  root.innerHTML=head+`<small>Опыты с бумагой · ${tasks.length===4?'Архив · 4 задания':'10 заданий'}</small><h1>Результаты</h1>
- <div class="toolbar"><a href="#answers">Ответы ↓</a><a href="https://docs.google.com/spreadsheets/d/1ifK1mmmsD6oXtTDd_N2YYfG19TlMKfzirnNSI9XJoAg/edit#range=${encodeURIComponent("'"+(params.has('check')?'Проверка':'Ответы')+(tasks.length===4?'':' 10')+"'!A1")}" target="_blank" rel="noreferrer" id="sheet">Google Таблица ↗</a><a id="csv" download="list.csv">Скачать CSV</a><a href="?${params}">${tasks.length===4?'Новые серии':'Архив · 4 задания'}</a><button class="light" id="reload">Обновить</button><button id="logout">Выйти</button></div>
+ <div class="toolbar"><a href="#answers">Ответы ↓</a><a href="https://docs.google.com/spreadsheets/d/1ifK1mmmsD6oXtTDd_N2YYfG19TlMKfzirnNSI9XJoAg/edit#range=${encodeURIComponent("'"+(params.has('check')?'Проверка':'Ответы')+(tasks.length===4?'':' 10')+"'!A1")}" target="_blank" rel="noreferrer" id="sheet">Google Таблица ↗</a><a id="csv" download="list.csv">Скачать CSV</a><a href="?${params}">${tasks.length===4?'Новые серии':'Архив · 4 задания'}</a><button class="light" id="reload">Обновить</button></div>
  <div class="panel filters">
  <select aria-label="Серия" id="series"><option value="">Все серии</option><option value="yes">Завершённые</option><option value="no">Незавершённые</option></select>
  <select aria-label="Задание" id="task"><option value="">Все задания</option>${options(titles)}</select>
@@ -89,10 +79,10 @@ export async function report(root,head,api,tasks,fail,names){
      return '<tr>'+[Number(r.participant),r.pos+1,titles[r.task],r.layout,seconds(r.read_ms),r.last_step,detail,r.score==null?'—':r.score+'/3',seconds(r.quiz_ms),r.width?r.width+'×'+r.height:'—',flag(r.overflow),flag(r.scrolled),seconds(r.visible_read_ms),seconds(r.visible_quiz_ms),status(r),flag(!!r.finished)].map(x=>'<td>'+(x??'—')+'</td>').join('')+'</tr>'
    }).join('')||'<tr><td colspan="16">Нет записей</td></tr>'
 
-   const header=['Участник','Порядок','Задание','Макет','Чтение (мс)','Последний шаг','Ответ 1','Ответ 2','Ответ 3','Опрос (мс)','Ширина','Высота','Не помещается','Прокрутка','Балл','Завершено UTC','Чтение при видимой вкладке (мс)','Опрос при видимой вкладке (мс)','Версия','Начало UTC','Серия']
+   const header=['Участник','Порядок','Задание','Макет','Чтение (мс)','Последний шаг','Ответ 1','Ответ 2','Ответ 3','Опрос (мс)','Ширина','Высота','Не помещается','Прокрутка','Балл','Задание выполнено','Чтение при видимой вкладке (мс)','Опрос при видимой вкладке (мс)','Версия','Серия']
    const table=selected.map(r=>{
     const answers=JSON.parse(r.answers).map(x=>x+1)
-    return [r.participant,r.pos+1,tasks[r.task].title,r.layout,r.read_ms,r.last_step,...answers,...Array(3-answers.length).fill(''),r.quiz_ms,r.width,r.height,r.overflow,r.scrolled,r.score,r.finished,r.visible_read_ms,r.visible_quiz_ms,r.version,r.created,status(r)]
+    return [r.participant,r.pos+1,tasks[r.task].title,r.layout,r.read_ms,r.last_step,...answers,...Array(3-answers.length).fill(''),r.quiz_ms,r.width,r.height,r.overflow,r.scrolled,r.score,flag(r.finished),r.visible_read_ms,r.visible_quiz_ms,r.version,status(r)]
    })
    const csv=[header,...table].map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')
    URL.revokeObjectURL(file)
@@ -108,10 +98,6 @@ export async function report(root,head,api,tasks,fail,names){
  $('#reload').onclick=()=>{
    URL.revokeObjectURL(file)
    report(root,head,api,tasks,fail,names).catch(fail)
- }
- $('#logout').onclick=()=>{
-   URL.revokeObjectURL(file)
-   api('admin/logout',{}).then(()=>location.reload()).catch(fail)
  }
  filter()
 }

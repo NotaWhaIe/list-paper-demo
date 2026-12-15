@@ -1,4 +1,5 @@
-import {report} from './report.js?v=10'
+const currentUrl='https://script.google.com/macros/s/AKfycbzFRS7v28J-RuiZqHpCxhCK_sIHoIFXiZVtUWqHWNF1g8_-JXZ-oFxnrb7Chtvftu_8LA/exec'
+import {report} from './report.js?v=11'
 const root=document.querySelector('#root'), err=document.querySelector('#error')
 const names=['Большие отступы','Синий заголовок и номера','Группировка рамками','Полужирные глаголы','Чередование регистра','Поясняющий рисунок','Поля для галочек','Шкала прогресса','OpenDyslexic','EasyType Focus']
 const num=n=>String(n).padStart(2,'0')
@@ -332,7 +333,7 @@ async function request(data){
  const controller=new AbortController()
  const timeout=setTimeout(()=>controller.abort(),35000)
  try{
- const res=await fetch(archive?'https://script.google.com/macros/s/AKfycbwOu2jMsrtyu1BFBxkJDbxgn3j4t83m9L1eMgoUdzwKklOya34UgrTVItM65zlRj99EBw/exec':'https://script.google.com/macros/s/AKfycbzFRS7v28J-RuiZqHpCxhCK_sIHoIFXiZVtUWqHWNF1g8_-JXZ-oFxnrb7Chtvftu_8LA/exec',{
+ const res=await fetch(currentUrl,{
  method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,
  body:JSON.stringify({...data,test,series:10}),keepalive:true})
  const result=await res.json()
@@ -343,14 +344,15 @@ async function request(data){
  throw new Error('Не удалось подтвердить запись. Проверьте сеть и повторите отправку.')
  }finally{clearTimeout(timeout)}
 }
-let adminPassword=''
-async function api(path,body){
- if(path==='admin/logout'){adminPassword='';return}
- if(path==='admin/login'){adminPassword=body.password;return}
- if(!adminPassword)throw {status:401}
- const result=await request({action:'report',password:adminPassword})
- if(!Array.isArray(result.rows))throw new Error('Нет данных отчёта')
- return result.rows
+async function api(){
+ for(let i=0;i<2;i++){
+   try{
+     const res=await fetch(currentUrl+'?check='+Number(test)+'&archive='+Number(archive),{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000)})
+     const json=await res.json()
+     if(Array.isArray(json.rows))return json.rows
+   }catch{}
+ }
+ throw new Error('Не удалось загрузить результаты.')
 }
 const neutral=`<svg class="art" viewBox="0 0 440 400" aria-hidden="true">
 <circle cx="285" cy="122" r="85" fill="#ff996d"/>
@@ -360,7 +362,7 @@ const neutral=`<svg class="art" viewBox="0 0 440 400" aria-hidden="true">
 <path d="M171 207 407 67 197 232 179 289Z" fill="#116557"/>
 <path d="M179 289 197 232 219 313Z" fill="#479784"/></svg>`
 function home(){
- root.innerHTML=header()+`<section class="hero"><div><small>Исследование чтения</small><h1>Опыты<br>с бумагой</h1><p>Прочитайте 10 инструкций. После каждой укажите последний прочитанный шаг и ответьте на 3 вопроса. Опыты выполнять не нужно. Сохраняем ответы, время, размер окна и прокрутку без имени.</p><button id="begin">${token?'Продолжить':'Начать исследование'} <span>→</span></button></div>${neutral}</section>
+ root.innerHTML=header()+`<section class="hero"><div><small>Исследование чтения</small><h1>Опыты<br>с бумагой</h1><p>Прочитайте 10 инструкций. После каждой укажите последний прочитанный шаг и ответьте на 3 вопроса. Опыты выполнять не нужно. Ответы, время, размер окна и прокрутка видны всем без имени.</p><button id="begin">${token?'Продолжить':'Начать исследование'} <span>→</span></button></div>${neutral}</section>
  <div class="strip">${['10 заданий','30 вопросов','Без ограничения времени'].map((s,i)=>`<div><b>${num(i+1)}</b>${s}</div>`).join('')}</div>
  `
  document.querySelector('#begin').onclick=()=>{
@@ -496,7 +498,7 @@ async function render(){
  if(localStorage.getItem(userKey)===token)localStorage.removeItem(userKey)
  for(const k of Object.keys(localStorage))if(k.startsWith(storageKey()+'.'))localStorage.removeItem(k)
  const duration=stage=>Math.round(events.reduce((sum,e,i)=>sum+(i%5===stage?e.ms:0),0)/1000)
- const personal=`<h2>Ваш результат</h2><p>30 ответов из 30. Чтение — ${duration(0)} с, опрос — ${duration(4)} с. Время включает паузы.</p><p><a href="${results}">Результаты для организатора →</a></p>`
+ const personal=`<h2>Ваш результат</h2><p>30 ответов из 30. Чтение — ${duration(0)} с, опрос — ${duration(4)} с. Время включает паузы.</p><p><a href="${results}">Общие результаты →</a></p>`
  token=null
  events=[]
  confirmed=-1
