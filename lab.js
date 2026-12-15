@@ -1,5 +1,5 @@
 const currentUrl='https://script.google.com/macros/s/AKfycbzFRS7v28J-RuiZqHpCxhCK_sIHoIFXiZVtUWqHWNF1g8_-JXZ-oFxnrb7Chtvftu_8LA/exec'
-import {report} from './report.js?v=12'
+import {report} from './report.js?v=13'
 const root=document.querySelector('#root'), err=document.querySelector('#error')
 const names=['Большие отступы','Синий заголовок и номера','Группировка рамками','Полужирные глаголы','Чередование регистра','Поясняющий рисунок','Поля для галочек','Шкала прогресса','OpenDyslexic','EasyType Focus']
 const num=n=>String(n).padStart(2,'0')
@@ -454,10 +454,24 @@ function save(){
  })()
  return writing
 }
+const inStudy=()=>location.hash==='#study'||location.hash.startsWith('#study/')
+function showProgress(stage,pos,reference=false){
+ const total=tasks.length
+ const question=stage-1
+ const number=pos*3+question
+ const part=stage===0?'reading':stage===1?'last-step':
+   `question-${question}-of-3/overall-${number}-of-${total*3}${reference?'/instruction':''}`
+ const label=stage===0?'Чтение':stage===1?'Последний прочитанный шаг':
+   `Вопрос ${question} из 3 (общий № ${number} из ${total*3})${reference?' · Инструкция':''}`
+ const finished=pos===total
+ const path=finished?'finished':`task-${pos+1}-of-${total}/${part}`
+ history.replaceState(null,'',`#study/survey-${state.id}/${path}`)
+ document.title=`Опрос № ${state.id} · ${finished?'Завершён':'Задание '+(pos+1)+' из '+total+' · '+label} · Лист`
+}
 function display(){
  const rev=events.length
  state={id,rev,...plan[Math.floor(rev/5)]}
- if(location.hash==='#study')return render()
+ if(inStudy())return render()
 }
 async function send(payload){
  if(busy)return
@@ -493,6 +507,7 @@ window.addEventListener('resize',checkSize)
 window.addEventListener('scroll',()=>{if(root.querySelector('.reading')&&(scrollY>0||scrollX>0)){scrolled=true;localStorage.setItem(storageKey()+'.scroll'+state.rev,'1')}})
 async function render(){
  const {rev,task,layout}=state,stage=rev%5,pos=Math.floor(rev/5)
+ showProgress(stage,pos)
  window.scrollTo(0,0)
  if(rev===tasks.length*5){
  if(localStorage.getItem(userKey)===token)localStorage.removeItem(userKey)
@@ -535,6 +550,7 @@ async function render(){
  pair.append(question)
  clock(1)
  root.querySelector('.link').onclick=()=>{
+ showProgress(stage,pos,true)
  root.innerHTML='<section class="sheet run">'+paper(task,layout)+'<button>К вопросу</button></section>'
  root.querySelector('button').onclick=render
  }
@@ -551,7 +567,9 @@ async function route(){
  pause();activeKey=null
  if(page==='admin')return report(root,header(),api,archive?tasks.slice(0,4):tasks,fail,names)
  if(page==='preview')return preview()
- if(location.hash==='#study'&&token)return send()
+ if(inStudy()&&token)return send()
+ if(inStudy())history.replaceState(null,'',location.pathname+location.search)
+ document.title='Лист · Исследование чтения'
  home()
 }
 if(page!=='admin')window.onhashchange=()=>route().catch(fail)
