@@ -1,14 +1,15 @@
+import {report} from './report.js'
 const root=document.querySelector('#root'), err=document.querySelector('#error')
 const names=['Большие отступы','Синий заголовок и номера','Группировка рамками','Полужирные глаголы','Чередование регистра','Поясняющий рисунок','Поля для галочек','Шкала прогресса','OpenDyslexic','EasyType Focus']
 const num=n=>String(n).padStart(2,'0')
 const logo='<a class="brand" href="'+new URL('./',import.meta.url)+'"><svg viewBox="0 0 36 36" width="32" height="32"><path fill="#116557" d="M1 7 35 1 11 35z"/><path fill="#86c8ac" d="M1 7 18 19 35 1z"/><path fill="#ed754a" d="m18 19 13 10 4-28z"/></svg>Лист</a>'
-
 const base=new URL('./',import.meta.url)
 const page=location.pathname.slice(base.pathname.length).split('/')[0]
-const header=()=>'<header>'+logo+'<nav><a href="'+base+'preview/">Макеты</a><a href="'+base+'study/">Пройти</a></nav></header>'
-const key='list-paper-demo.v2'
-let state
-try{state=JSON.parse(sessionStorage.getItem(key))}catch{}
+const test=new URLSearchParams(location.search).has('check')
+const header=()=>'<header>'+logo+(page==='preview'?'<nav><a href="'+base+'">Пройти</a></nav>':'')+(test?'<small>Проверка</small>':'')+'</header>'
+const prefix='paper.study.v3.'+(test?'test.':'')
+const userKey=prefix+'current'
+let scrolled=false,state,token=localStorage.getItem(userKey),busy=false,overflow=false
 const tasks=[
   {
     "title": "Какой мост прочнее?",
@@ -135,24 +136,31 @@ const tasks=[
     ]
   }
 ]
-function shuffle(n){
- const a=Array.from({length:n},(_,i)=>i)
- for(let i=n-1;i>0;i--){
-  const j=Math.floor(Math.random()*(i+1))
-  ;[a[i],a[j]]=[a[j],a[i]]
- }
- return a
+const fail=e=>{err.hidden=false;err.textContent=e.message+' ';const retry=document.createElement('button');retry.textContent='Повторить';retry.onclick=()=>location.reload();err.append(retry)}
+async function request(data){
+ const controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),35000)
+ try{
+ const res=await fetch('https://script.google.com/macros/s/AKfycbwOu2jMsrtyu1BFBxkJDbxgn3j4t83m9L1eMgoUdzwKklOya34UgrTVItM65zlRj99EBw/exec',{
+ method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,
+ body:JSON.stringify({...data,test}),keepalive:true})
+ const result=await res.json()
+ if(!res.ok||result.error)throw Object.assign(new Error(result.error||'Ошибка сервера'),{status:result.status})
+ return result
+ }catch(e){
+ if(e.status)throw e
+ throw new Error('Не удалось подтвердить запись. Проверьте сеть и повторите отправку.')
+ }finally{clearTimeout(timeout)}
 }
-const artwork=`<svg class="art" viewBox="0 0 440 400" aria-hidden="true">
-<defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#87b6a4"/></pattern></defs>
-<rect width="440" height="400" fill="url(#grid)"/><circle cx="307" cy="107" r="54" fill="#ff996d"/>
-<path d="M43 280 333 214 409 277 129 350Z" fill="#b9ddcd"/>
-<path d="M65 241 140 223 194 255 118 278Z" fill="#fff"/><path d="M65 241 118 278V316L65 278Z" fill="#318678"/><path d="M118 278 194 255V293L118 316Z" fill="#105b52"/>
-<path d="M257 203 328 183 386 216 311 237Z" fill="#fff"/><path d="M257 203 311 237V275L257 239Z" fill="#318678"/><path d="M311 237 386 216V254L311 275Z" fill="#105b52"/>
-<path d="M57 217 316 154 399 204 136 269Z" fill="#fffef7" stroke="#286f64" stroke-width="1.5"/>
-${[0,1,2,3].map(i=>`<g transform="translate(${i*20} ${i*13})"><path d="M57 217 66 242 326 179 316 154Z" fill="#67ac99"/><path d="M57 217 66 242 77 230" fill="none" stroke="#174d45" stroke-width="2"/></g>`).join('')}
-<g fill="#ffd8a4" stroke="#b65530" stroke-width="1.5">${[0,1,2,3].map(i=>`<ellipse cx="227" cy="${193-i*7}" rx="29" ry="12"/>`).join('')}</g>
-<path d="M86 134 Q147 67 204 125 M190 122 205 126 202 111" fill="none" stroke="#267366" stroke-width="2" stroke-dasharray="5 5"/></svg>`
+let adminPassword=''
+async function api(path,body){
+ if(path==='admin/logout'){adminPassword='';return}
+ if(path==='admin/login'){adminPassword=body.password;return}
+ if(!adminPassword)throw {status:401}
+ const result=await request({action:'report',password:adminPassword})
+ if(!Array.isArray(result.rows))throw new Error('Нет данных отчёта')
+ return result.rows
+}
 const neutral=`<svg class="art" viewBox="0 0 440 400" aria-hidden="true">
 <circle cx="285" cy="122" r="85" fill="#ff996d"/>
 <path d="M37 239C-3 383 241 377 165 293S28 299 47 324 146 356 217 201" fill="none" stroke="#277467" stroke-width="2" stroke-dasharray="6 6"/>
@@ -161,12 +169,11 @@ const neutral=`<svg class="art" viewBox="0 0 440 400" aria-hidden="true">
 <path d="M171 207 407 67 197 232 179 289Z" fill="#116557"/>
 <path d="M179 289 197 232 219 313Z" fill="#479784"/></svg>`
 function home(){
- root.innerHTML=header()+`<section class="hero"><div><small>Демонстрация</small><h1>Опыты<br>с бумагой</h1><p>Прочитайте четыре короткие инструкции и ответьте на вопросы после каждой. Опыты выполнять не нужно. Ответы не сохраняются.</p><button id="begin">${state?'Продолжить':'Начать'} <span>→</span></button></div>${page==='study'?neutral:artwork}</section>
+ root.innerHTML=header()+`<section class="hero"><div><small>Исследование чтения</small><h1>Опыты<br>с бумагой</h1><p>Прочитайте четыре короткие инструкции и ответьте на вопросы после каждой. Опыты выполнять не нужно. Сохраняем ответы, время, размер окна и прокрутку без имени.</p><button id="begin">${token?'Продолжить':'Начать исследование'} <span>→</span></button></div>${neutral}</section>
  <div class="strip">${['4 задания','3 вопроса к каждому','Без ограничения времени'].map((s,i)=>`<div><b>${num(i+1)}</b>${s}</div>`).join('')}</div>
- ${page==='study'?'':'<footer>Для проверки оформления <a href="preview/">откройте все 10 макетов ↗</a></footer>'}`
+ `
  document.querySelector('#begin').onclick=()=>{
-
- if(!state)state={rev:0,order:shuffle(4),layouts:shuffle(10).slice(0,4)}
+ if(!token){token=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem(userKey,token)}
  location.hash='study'
  }
 }
@@ -201,21 +208,103 @@ function preview(){
  }
  show()
 }
-
-function send(){
- state.rev++
- render()
+const storageKey=()=>prefix+token
+let activeKey, since
+function pause(){
+ if(since!=null){
+ const elapsed=performance.now()-since
+ localStorage.setItem(activeKey,Number(localStorage.getItem(activeKey))+elapsed)
+ since=null
+ }
 }
+function resume(){
+ if(activeKey&&!document.hidden&&since==null)since=performance.now()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?pause():resume())
+window.addEventListener('pagehide',pause)
+window.addEventListener('pageshow',resume)
+function timing(stage){
+ const ms=clock(stage)
+ pause()
+ const visible=Math.min(ms,Math.round(Number(localStorage.getItem(activeKey))))
+ activeKey=null
+ return {ms,visible}
+}
+function clock(stage){
+ const key=storageKey()+'.'+Math.floor(state.rev/5)+(stage?'.quiz':'.read')
+ if(activeKey!==key+'.visible'){pause();activeKey=key+'.visible';resume()}
+ if(!localStorage.getItem(key))localStorage.setItem(key,Date.now())
+ return Math.max(0,Date.now()-Number(localStorage.getItem(key)))
+}
+let events=[],plan,id,writing,confirmed=-1
+const eventKey=()=>storageKey()+'.events'
+function save(){
+ if(writing)return writing
+ if(confirmed===events.length)return Promise.resolve()
+ writing=(async()=>{
+   try{
+    while(confirmed<events.length){
+     const n=events.length
+     const result=await request({token,events:events.slice()})
+     if(result.rev!==n||result.plan.length!==4)throw new Error('Серия изменилась в другой вкладке. Обновите страницу.')
+     id=result.id
+     plan=result.plan
+     confirmed=n
+    }
+   }finally{writing=null}
+ })()
+ return writing
+}
+function display(){
+ const rev=events.length
+ state={id,rev,...plan[Math.floor(rev/5)]}
+ if(location.hash==='#study')return render()
+}
+async function send(payload){
+ if(busy)return
+ busy=true
+ try{
+ if(!payload){
+   root.innerHTML='<section class="sheet finish" role="status">Загружаем задание…</section>'
+   events=JSON.parse(localStorage.getItem(eventKey())||'[]')
+   await save()
+ }else{
+   if(localStorage.getItem(userKey)!==token||JSON.parse(localStorage.getItem(eventKey())||'[]').length!==events.length)
+    throw new Error('Серия открыта в другой вкладке. Обновите страницу.')
+   events.push(payload)
+   localStorage.setItem(eventKey(),JSON.stringify(events))
+   if(events.length===20){
+    root.innerHTML='<section class="sheet finish" role="status">Сохраняем ответы…</section>'
+    await save()
+   }else save().catch(()=>{})
+ }
+ await display()
+ }catch(e){fail(e)}
+ finally{busy=false}
+}
+window.addEventListener('online',()=>{if(plan&&confirmed<events.length)save().catch(()=>{})})
+function checkSize(){
+ const card=root.querySelector('.reading')
+ if(card){
+ overflow ||= document.documentElement.scrollHeight>innerHeight+1||document.documentElement.scrollWidth>innerWidth+1
+ if(overflow)localStorage.setItem(storageKey()+'.overflow'+state.rev,'1')
+ }
+}
+window.addEventListener('resize',checkSize)
+window.addEventListener('scroll',()=>{if(root.querySelector('.reading')&&(scrollY>0||scrollX>0)){scrolled=true;localStorage.setItem(storageKey()+'.scroll'+state.rev,'1')}})
 async function render(){
- try{sessionStorage.setItem(key,JSON.stringify(state))}catch{}
- const {rev,order,layouts}=state,stage=rev%5,pos=Math.floor(rev/5)
- const task=order[pos],layout=layouts[pos]+1
+ const {rev,task,layout}=state,stage=rev%5,pos=Math.floor(rev/5)
  window.scrollTo(0,0)
  if(rev===20){
-  state=null
-  try{sessionStorage.removeItem(key)}catch{}
-  root.innerHTML=header()+'<section class="sheet finish"><small>4 из 4</small><h1>Спасибо за участие!</h1><p>Демонстрация завершена. Ответы никуда не отправлялись.</p><a href="'+base+'preview/">Посмотреть все макеты →</a></section>'
-  return
+ if(localStorage.getItem(userKey)===token)localStorage.removeItem(userKey)
+ for(const k of Object.keys(localStorage))if(k.startsWith(storageKey()+'.'))localStorage.removeItem(k)
+ token=null
+ events=[]
+ confirmed=-1
+ plan=null
+ root.innerHTML=header()+'<section class="sheet finish"><small>4 из 4 · Участник '+state.id+'</small><h1>Спасибо за участие!</h1><p>Ответы сохранены.</p><button>Следующий участник →</button></section>'
+ root.querySelector('button').onclick=()=>{location.replace(location.pathname+location.search)}
+ return
  }
  const head=`<div class="stepbar"><strong>Задание ${pos+1} из 4</strong><progress value="${pos+1}" max="4"></progress></div>`
  if(!stage){
@@ -223,30 +312,39 @@ async function render(){
  const ready=root.querySelector('#ready')
  ready.getBoundingClientRect()
  await document.fonts.ready
-
+ if(!ready.isConnected)return
+ if([...document.fonts].some(f=>f.status==='error')){
+   throw new Error('Не удалось загрузить шрифт. Проверьте соединение.')
+ }
+ overflow=!!localStorage.getItem(storageKey()+'.overflow'+rev)
+ scrolled=!!localStorage.getItem(storageKey()+'.scroll'+rev)
+ checkSize();clock(0)
  ready.disabled=false
- ready.onclick=send
+ ready.onclick=()=>{if(busy)return;checkSize();send({...timing(0),width:innerWidth,height:innerHeight,overflow:+overflow,scrolled:+scrolled})}
  return
  }
  const [prompt,...options]=stage===1?['Какой шаг вы прочитали последним целиком?','Ни одного','1','2','3','4','5']:tasks[task].questions[stage-2]
  root.innerHTML=`<section class="sheet run question">${head}<small>${stage===1?'После чтения':'Вопрос '+(stage-1)+' из 3'}</small><h2>${prompt}</h2><div class="choices ${stage===1?'recall':''}">${options.map((o,i)=>`<button class="light" data-answer="${i}">${o}</button>`).join('')}</div>${stage>1?'<button class="link">Открыть инструкцию</button>':''}</section>`
  if(stage>1){
-
+ clock(1)
  root.querySelector('.link').onclick=()=>{
  root.innerHTML='<section class="sheet run">'+paper(task,layout)+'<button>К вопросу</button></section>'
  root.querySelector('button').onclick=render
  }
  }
-
- root.querySelectorAll('[data-answer]').forEach(b=>b.onclick=e=>{
-  if(e.detail<=1)send()
+ root.querySelectorAll('[data-answer]').forEach(b=>{
+   b.onclick=e=>{
+     if(e.detail>1||busy)return
+     const value=Number(b.dataset.answer)
+     send(stage===1?{step:value}:{answer:value,...(stage===4?timing(1):{})})
+   }
  })
 }
-function route(){
+async function route(){
+ pause();activeKey=null
+ if(page==='admin')return report(root,header(),api,tasks,fail)
  if(page==='preview')return preview()
- if(location.hash==='#study'&&state)return render()
+ if(location.hash==='#study'&&token)return send()
  home()
 }
-window.onhashchange=route
-route()
-
+window.onhashchange=route;route().catch(fail)
